@@ -8,8 +8,10 @@ on:
   push:
     branches:
       - main
+      - production
 
 jobs:
+  # main: detect whether unreleased changesets exist. They gate the canary and promote jobs.
   check-changesets:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -28,11 +30,11 @@ jobs:
             echo "has_changesets=false" >> $GITHUB_OUTPUT
           fi
 
-  publish:
+  # main: open or update the version PR. Nothing is published to `latest` from main.
+  version:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
-      id-token: write
       pull-requests: write
     runs-on: ubuntu-latest
     steps:
@@ -42,23 +44,16 @@ jobs:
       - name: Setup Environment
         uses: ./.github/actions/setup
 
-      - name: Build
-        run: bun run build
-
-      - name: Check package
-        run: bun x publint
-
-      - name: Publish to NPM
+      - name: Create version PR
         uses: changesets/action@63a615b9cd06ba9a3e6d13796c7fbcb080a60a0b # v1.8.0
         with:
           commit: 'chore: update versions'
-          publish: npm run release
           title: 'chore: update versions'
           version: bun run version
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: true
 
+  # main with changesets: publish a snapshot to the `canary` dist-tag.
   canary:
     needs: check-changesets
     if: github.ref == 'refs/heads/main' && needs.check-changesets.outputs.has_changesets == 'true'
@@ -86,3 +81,92 @@ jobs:
         run: bun x changeset publish --tag canary
         env:
           NPM_CONFIG_PROVENANCE: true
+
+  # main without changesets: the version PR has been merged, so open the promotion PR into production.
+  promote:
+    needs: check-changesets
+    if: github.ref == 'refs/heads/main' && needs.check-changesets.outputs.has_changesets == 'false'
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Open promotion PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh api "repos/${GITHUB_REPOSITORY}/branches/production" >/dev/null 2>&1; then
+            echo "::notice::No production branch yet, skipping promotion PR"
+            exit 0
+          fi
+
+          ahead=$(gh api "repos/${GITHUB_REPOSITORY}/compare/production...main" --jq .ahead_by)
+          if [ "$ahead" = "0" ]; then
+            echo "::notice::production is up to date with main, nothing to promote"
+            exit 0
+          fi
+
+          version=$(node -p "require('./package.json').version")
+          title="chore: release v${version}"
+
+          existing=$(gh pr list --base production --head main --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$title" --body-file .github/promotion-pr-body.md
+            echo "::notice::Updated promotion PR #${existing}"
+            exit 0
+          fi
+
+          gh pr create --base production --head main --title "$title" --body-file .github/promotion-pr-body.md
+
+  # production: publish whatever version is in package.json, if it is not on npm yet.
+  publish:
+    if: github.ref == 'refs/heads/production'
+    permissions:
+      contents: write
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Setup Environment
+        uses: ./.github/actions/setup
+
+      - name: Build
+        run: bun run build
+
+      - name: Check package
+        run: bun x publint
+
+      - name: Publish to NPM
+        run: bun x changeset publish
+        env:
+          NPM_CONFIG_PROVENANCE: true
+
+      - name: Push tags and create GitHub releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          new_tags=$(git tag --points-at HEAD)
+          if [ -z "$new_tags" ]; then
+            echo "::notice::No new tags, nothing was published"
+            exit 0
+          fi
+          git push origin --tags
+          for tag in $new_tags; do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              continue
+            fi
+            version="${tag#v}"
+            awk -v v="$version" '
+              $0 ~ "^## " v "$" { found = 1; next }
+              found && /^## / { exit }
+              found { print }
+            ' CHANGELOG.md > release-notes.md
+            gh release create "$tag" --title "$tag" --notes-file release-notes.md
+          done
