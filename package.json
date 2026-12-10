@@ -3,6 +3,7 @@
     "mango-latch": "dist/cli.mjs"
   },
   "dependencies": {},
+  "description": "",
   "devDependencies": {
     "@changesets/cli": "2.30.0",
     "@intellectronica/ruler": "0.3.38",
@@ -34,7 +35,14 @@
   "license": "MIT",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
-  "name": "mango-latch",
+  "name": "@beeman/mango-latch",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/beeman/mango-latch.git"
+  },
   "scripts": {
     "build": "tsdown",
     "changeset": "changeset",
@@ -51,6 +59,5 @@
   },
   "type": "module",
   "types": "./dist/index.d.mts",
-  "version": "0.0.0",
-  "description": ""
+  "version": "0.1.0"
 }
