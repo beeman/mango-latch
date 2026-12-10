@@ -1,5 +1,11 @@
 # @beeman/mango-latch
 
+## 0.2.0
+
+### Minor Changes
+
+- 50bca23: Add `shout`, which returns the greeting in upper case.
+
 ## 0.1.0
 
 ### Minor Changes
