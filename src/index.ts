@@ -5,3 +5,7 @@ export function greet(name: string = 'World'): string {
 export function shout(name: string = 'World'): string {
   return greet(name).toUpperCase()
 }
+
+export function whisper(name: string = 'World'): string {
+  return greet(name).toLowerCase()
+}
