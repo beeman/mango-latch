@@ -1,0 +1,23 @@
+pre-commit:
+  commands:
+    format:
+      glob:
+        - '**/*.{cjs,cts,js,json,jsx,mjs,mts,ts,tsx}'
+        - '*.{cjs,cts,js,json,jsx,mjs,mts,ts,tsx}'
+      priority: 2
+      run: bun x oxfmt --write {staged_files}
+      stage_fixed: true
+    lint:
+      glob:
+        - '**/*.{cjs,cts,js,jsx,mjs,mts,ts,tsx}'
+        - '*.{cjs,cts,js,jsx,mjs,mts,ts,tsx}'
+      priority: 1
+      run: bun x oxlint --deny-warnings --fix {staged_files}
+      stage_fixed: true
+
+pre-push:
+  commands:
+    ci:
+      run: bun run ci
+    publint:
+      run: bun x publint
