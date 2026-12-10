@@ -143,6 +143,11 @@ jobs:
       - name: Check package
         run: bun x publint
 
+      - name: Configure git identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
       - name: Publish to NPM
         run: bun x changeset publish
         env:
