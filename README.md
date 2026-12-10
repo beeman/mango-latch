@@ -1,4 +1,4 @@
-# mango-latch
+# @beeman/mango-latch
 
 TypeScript library built with [Bun](https://bun.sh/), [tsdown](https://tsdown.js.org/), [Oxlint](https://oxc.rs/docs/guide/usage/linter), [Oxfmt](https://oxc.rs/docs/guide/usage/formatter), and [Changesets](https://github.com/changesets/changesets).
 
@@ -19,7 +19,7 @@ bun install
 ## Usage
 
 ```ts
-import { greet } from 'mango-latch'
+import { greet } from '@beeman/mango-latch'
 
 console.log(greet('Seed'))
 ```
